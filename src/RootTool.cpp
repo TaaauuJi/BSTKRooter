@@ -1599,7 +1599,7 @@ void RootTool::RenderUI() {
         const bool  canPatchPlayer = canAct && !isLegacyBlueStacks4 &&
             fs::exists(fs::path(emu.installDir) / "HD-Player.exe");
         const bool  hasRootDisk = canAct && hasInstance && !isLegacyBlueStacks4 &&
-            fs::exists(fs::path(emu.dataDir) / m_selectedInstance / "Root.vhd");
+            fs::exists(fs::path(emu.dataDir) / GetMasterInstanceName(m_selectedInstance) / "Root.vhd");
 
           
         float spacing = ImGui::GetStyle().ItemSpacing.x;
