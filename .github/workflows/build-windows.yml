@@ -1,0 +1,63 @@
+name: Build Windows executable
+
+on:
+  push:
+    branches:
+      - feature/bluestacks-4-support
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    runs-on: windows-2022
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Configure MSVC
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Fetch Dear ImGui
+        shell: pwsh
+        run: git clone --depth 1 --branch docking https://github.com/ocornut/imgui.git imgui
+
+      - name: Fetch lwext4
+        shell: pwsh
+        run: |
+          git clone --depth 1 https://github.com/gkostka/lwext4.git lwext4
+          New-Item -ItemType Directory -Force lwext4/include/generated | Out-Null
+          @'
+          #ifndef EXT4_CONFIG_H_
+          #define EXT4_CONFIG_H_
+          #include <stdint.h>
+          #include <stddef.h>
+          #include <errno.h>
+          #define CONFIG_DEBUG_PRINTF 0
+          #define CONFIG_DEBUG_ASSERT 1
+          #define CONFIG_BLOCK_DEV_CACHE_SIZE 16
+          #define CONFIG_EXTENT_ENABLE 1
+          #define CONFIG_XATTR_ENABLE 1
+          #define CONFIG_JOURNALING_ENABLE 0
+          #define CONFIG_HAVE_OWN_ERRNO 0
+          #define CONFIG_HAVE_OWN_ASSERT 0
+          #ifndef EOK
+          #define EOK 0
+          #endif
+          #endif
+          '@ | Set-Content -Encoding ascii lwext4/include/generated/ext4_config.h
+
+      - name: Build x64 executable
+        shell: cmd
+        run: call build.bat
+
+      - name: Publish executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: BSTKRooter-Windows-x64
+          path: build/BstkDeltaRooter.exe
+          if-no-files-found: error
+          retention-days: 14
