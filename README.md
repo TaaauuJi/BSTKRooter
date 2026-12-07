@@ -1,6 +1,6 @@
-# BSTK Rooter - BlueStacks 5 & MSI App Player Rooting Tool
+# BSTK Rooter - BlueStacks 4, BlueStacks 5 & MSI App Player
 
-**BSTK Rooter** is a open-source C++ utility designed to configure and root **BlueStacks 5** and **MSI App Player** instances. By performing low-level offline modifications on virtual disk images, it grants you complete control over your Android environments for game analysis, reverse engineering, and debugging.
+**BSTK Rooter** is a open-source C++ utility designed to detect and manage **BlueStacks 4**, **BlueStacks 5**, and **MSI App Player** instances. BlueStacks 4 support is currently limited to instance discovery. Disk-mode changes, root/Magisk operations, and executable patching are disabled until its VDI layout is verified. By performing low-level offline modifications on virtual disk images, it grants you complete control over your Android environments for game analysis, reverse engineering, and debugging.
 
 [![License](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Windows-blue.svg)]()
@@ -79,7 +79,7 @@ BSTKRooter/
 ## 📖 Usage Guide
 
 1. Launch `BstkRooter.exe` as Administrator.
-2. Select your emulator (**BlueStacks 5** or **MSI App Player**).
+2. Select your emulator (**BlueStacks 4**, **BlueStacks 5**, or **MSI App Player**). For BlueStacks 4, this build currently exposes detection and instance discovery only. This tested installation uses `Root.vdi` (VDI), not `Root.vhd`; its MBR partition entries are empty, so disk-mode changes, root/Magisk, and executable patching remain disabled pending filesystem and compatibility validation.
 3. Choose the target instance from the dropdown.
 
 ### Traditional Root

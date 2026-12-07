@@ -424,7 +424,7 @@ void RootTool::InstallKitsuneMagisk(const std::string& dataDir, const std::strin
 
     SetStatus("Opening emulator...", false);
     {
-        EmulatorInfo& emu = (m_selectedEmulator == 0) ? m_bluestacks : m_msi;
+        EmulatorInfo& emu = (m_selectedEmulator == 0) ? m_bluestacks : (m_selectedEmulator == 1) ? m_msi : m_bluestacks4;
         std::string hp = emu.installDir;
         if (!hp.empty() && hp.back() != '\\') hp += '\\';
         hp += "HD-Player.exe";
@@ -482,7 +482,7 @@ void RootTool::UninstallKitsuneMagisk(const std::string& dataDir, const std::str
 
     SetStatus("Opening emulator...", false);
     {
-        EmulatorInfo& emu = (m_selectedEmulator == 0) ? m_bluestacks : m_msi;
+        EmulatorInfo& emu = (m_selectedEmulator == 0) ? m_bluestacks : (m_selectedEmulator == 1) ? m_msi : m_bluestacks4;
         std::string hp = emu.installDir;
         if (!hp.empty() && hp.back() != '\\') hp += '\\';
         hp += "HD-Player.exe";
@@ -591,11 +591,15 @@ void RootTool::RefreshEmulatorInfo() {
         FindInstances(e);
     };
 
-    init(m_bluestacks, true,  "SOFTWARE\\BlueStacks_nxt",  "BlueStacks 5");
-    init(m_msi,        false, "SOFTWARE\\BlueStacks_msi5", "MSI App Player");
+    init(m_bluestacks,  true,  "SOFTWARE\\BlueStacks_nxt",  "BlueStacks 5");
+    init(m_msi,         false, "SOFTWARE\\BlueStacks_msi5", "MSI App Player");
+    init(m_bluestacks4, true,  "SOFTWARE\\BlueStacks_msi2", "BlueStacks 4");
 
-    if (!m_bluestacks.instances.empty())  m_selectedInstance = m_bluestacks.instances[0].instanceName;
-    else if (!m_msi.instances.empty())    m_selectedInstance = m_msi.instances[0].instanceName;
+    const EmulatorInfo& selected =
+        (m_selectedEmulator == 0) ? m_bluestacks :
+        (m_selectedEmulator == 1) ? m_msi : m_bluestacks4;
+    m_selectedInstance = selected.instances.empty()
+        ? std::string{} : selected.instances[0].instanceName;
 }
 
 
@@ -1460,14 +1464,19 @@ void RootTool::RenderUI() {
 
         ImGui::Text("Emulator: ");
         ImGui::SameLine();
-        bool bstk = (m_selectedEmulator == 0);
-        if (ImGui::RadioButton("BlueStacks 5",  bstk))  { m_selectedEmulator = 0; m_selectedInstance.clear(); RefreshEmulatorInfo(); }
+        if (ImGui::RadioButton("BlueStacks 5", m_selectedEmulator == 0)) {
+            m_selectedEmulator = 0; m_selectedInstance.clear(); RefreshEmulatorInfo();
+        }
         ImGui::SameLine();
-        ImGui::Spacing();
+        if (ImGui::RadioButton("MSI App Player", m_selectedEmulator == 1)) {
+            m_selectedEmulator = 1; m_selectedInstance.clear(); RefreshEmulatorInfo();
+        }
         ImGui::SameLine();
-        if (ImGui::RadioButton("MSI App Player", !bstk)) { m_selectedEmulator = 1; m_selectedInstance.clear(); RefreshEmulatorInfo(); }
+        if (ImGui::RadioButton("BlueStacks 4", m_selectedEmulator == 2)) {
+            m_selectedEmulator = 2; m_selectedInstance.clear(); RefreshEmulatorInfo();
+        }
 
-        EmulatorInfo& emu = (m_selectedEmulator == 0) ? m_bluestacks : m_msi;
+        EmulatorInfo& emu = (m_selectedEmulator == 0) ? m_bluestacks : (m_selectedEmulator == 1) ? m_msi : m_bluestacks4;
 
         ImGui::Spacing();
         ImGui::TextDisabled("Install Dir: "); ImGui::SameLine(); ImGui::TextUnformatted(emu.installDir.c_str());
@@ -1542,7 +1551,7 @@ void RootTool::RenderUI() {
         drawList->AddTriangleFilled(p1, p2, p3, playColor);
 
         if (playClicked && !m_selectedInstance.empty()) {
-            EmulatorInfo& emu = (m_selectedEmulator == 0) ? m_bluestacks : m_msi;
+            EmulatorInfo& emu = (m_selectedEmulator == 0) ? m_bluestacks : (m_selectedEmulator == 1) ? m_msi : m_bluestacks4;
             std::string hp = emu.installDir;
             if (!hp.empty()) {
                 if (hp.back() != '\\') hp += '\\';
@@ -1586,6 +1595,11 @@ void RootTool::RenderUI() {
 
         const bool  canAct = emu.found();
         const bool  hasInstance = !m_selectedInstance.empty();
+        const bool  isLegacyBlueStacks4 = (m_selectedEmulator == 2);
+        const bool  canPatchPlayer = canAct && !isLegacyBlueStacks4 &&
+            fs::exists(fs::path(emu.installDir) / "HD-Player.exe");
+        const bool  hasRootDisk = canAct && hasInstance && !isLegacyBlueStacks4 &&
+            fs::exists(fs::path(emu.dataDir) / GetMasterInstanceName(m_selectedInstance) / "Root.vhd");
 
           
         float spacing = ImGui::GetStyle().ItemSpacing.x;
@@ -1601,7 +1615,7 @@ void RootTool::RenderUI() {
         
         if (StepBtn("Kill Emulator Processes", true)) KillProcesses();
         ImGui::SameLine();
-        if (StepBtn("Fix Illegally Tampered", canAct)) {
+        if (StepBtn("Fix Illegally Tampered", canPatchPlayer)) {
             std::string iDir = emu.installDir;
             m_isBusy = true; std::thread([this, iDir]() { PatchHDPlayer(iDir); m_isBusy = false; }).detach();
         }
@@ -1609,36 +1623,41 @@ void RootTool::RenderUI() {
 
         std::string masterInst = GetMasterInstanceName(m_selectedInstance);
 
-        if (StepBtn("Disk R/W", canAct && hasInstance)) {
+        if (StepBtn("Disk R/W", canAct && hasInstance && !isLegacyBlueStacks4)) {
             std::string dDir = emu.dataDir; std::string mi = masterInst;
             m_isBusy = true; std::thread([this, dDir, mi]() { ApplyRootConfigs(dDir, mi); m_isBusy = false; }).detach();
         }
         ImGui::SameLine();
-        if (StepBtn("Disk R/O", canAct && hasInstance)) {
+        if (StepBtn("Disk R/O", canAct && hasInstance && !isLegacyBlueStacks4)) {
             std::string dDir = emu.dataDir; std::string mi = masterInst;
             m_isBusy = true; std::thread([this, dDir, mi]() { RevertDiskToReadonly(dDir, mi); m_isBusy = false; }).detach();
         }
 
-        if (StepBtn("One Click Root", canAct && hasInstance)) {
+        if (StepBtn("One Click Root", hasRootDisk)) {
             std::string dDir = emu.dataDir; std::string si = m_selectedInstance;
             m_isBusy = true; std::thread([this, dDir, si]() { OneClickRoot(dDir, si); m_isBusy = false; }).detach();
         }
         ImGui::SameLine();
-        if (StepBtn("One Click Unroot", canAct && hasInstance)) {
+        if (StepBtn("One Click Unroot", hasRootDisk)) {
             std::string dDir = emu.dataDir; std::string si = m_selectedInstance;
             m_isBusy = true; std::thread([this, dDir, si]() { OneClickUnroot(dDir, si); m_isBusy = false; }).detach();
         }
         
-        if (StepBtn("Install Kitsune Magisk", canAct && hasInstance)) {
+        if (StepBtn("Install Kitsune Magisk", hasRootDisk)) {
             std::string d = emu.dataDir; std::string s = m_selectedInstance;
             m_isBusy = true; std::thread([this, d, s]() { InstallKitsuneMagisk(d, s); m_isBusy = false; }).detach();
         }
         ImGui::SameLine();
-        if (StepBtn("Uninstall Kitsune Magisk", canAct && hasInstance)) {
+        if (StepBtn("Uninstall Kitsune Magisk", hasRootDisk)) {
             std::string d = emu.dataDir; std::string s = m_selectedInstance;
             m_isBusy = true; std::thread([this, d, s]() { UninstallKitsuneMagisk(d, s); m_isBusy = false; }).detach();
         }
         
+        if (isLegacyBlueStacks4) {
+            ImGui::Spacing();
+            ImGui::TextWrapped("BlueStacks 4 detected. This installation uses Root.vdi (VDI), not Root.vhd. Its MBR partition entries are empty, and the VDI filesystem layout is not yet verified. All disk-mode, root/Magisk, and HD-Player patch actions are disabled to protect the emulator data.");
+        }
+
         ImGui::Spacing();
         std::string currentStatusMsg;
         bool currentStatusIsError;
