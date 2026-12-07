@@ -97,6 +97,7 @@ private:
 
     EmulatorInfo m_bluestacks;
     EmulatorInfo m_msi;
+    EmulatorInfo m_bluestacks4;
     int          m_selectedEmulator = 0;
     std::string  m_selectedInstance;
     std::string  m_statusMsg;
