@@ -1623,12 +1623,12 @@ void RootTool::RenderUI() {
 
         std::string masterInst = GetMasterInstanceName(m_selectedInstance);
 
-        if (StepBtn("Disk R/W", canAct && hasInstance)) {
+        if (StepBtn("Disk R/W", canAct && hasInstance && !isLegacyBlueStacks4)) {
             std::string dDir = emu.dataDir; std::string mi = masterInst;
             m_isBusy = true; std::thread([this, dDir, mi]() { ApplyRootConfigs(dDir, mi); m_isBusy = false; }).detach();
         }
         ImGui::SameLine();
-        if (StepBtn("Disk R/O", canAct && hasInstance)) {
+        if (StepBtn("Disk R/O", canAct && hasInstance && !isLegacyBlueStacks4)) {
             std::string dDir = emu.dataDir; std::string mi = masterInst;
             m_isBusy = true; std::thread([this, dDir, mi]() { RevertDiskToReadonly(dDir, mi); m_isBusy = false; }).detach();
         }
@@ -1655,7 +1655,7 @@ void RootTool::RenderUI() {
         
         if (isLegacyBlueStacks4) {
             ImGui::Spacing();
-            ImGui::TextWrapped("BlueStacks 4 detected. Instance discovery and .bstk disk-mode controls are enabled; root/Magisk and HD-Player patch actions remain disabled until the legacy disk layout is verified.");
+            ImGui::TextWrapped("BlueStacks 4 detected. This installation uses Root.vdi (VDI), not Root.vhd. Its MBR partition entries are empty, and the VDI filesystem layout is not yet verified. All disk-mode, root/Magisk, and HD-Player patch actions are disabled to protect the emulator data.");
         }
 
         ImGui::Spacing();
